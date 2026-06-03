@@ -32,6 +32,8 @@ class RegisterUser(BaseModel):
     password: str
 
 
+from typing import List
+
 class Student(BaseModel):
     student_name: str
     roll_no: str
@@ -39,12 +41,11 @@ class Student(BaseModel):
     dob: str
     mobile: str
     email: str
-    password: str
     gender: str
     department: str
-    course: list
+    course: str
+    subjects: list
     address: str
-
 
 # -----------------------------
 # REGISTER API
@@ -56,12 +57,15 @@ def register(user: RegisterUser):
     existing_user = users_collection.find_one({"email": user.email})
 
     if existing_user:
-        return {"success": False, "message": "Email already registered"}
+        return {
+            "success": False,
+            "message": "Email already registered"
+        }
 
     hashed_password = bcrypt.hashpw(
         user.password.encode("utf-8"),
         bcrypt.gensalt()
-    )
+    ).decode("utf-8")
 
     users_collection.insert_one({
         "name": user.name,
@@ -70,7 +74,10 @@ def register(user: RegisterUser):
         "password": hashed_password
     })
 
-    return {"success": True, "message": "Registration Successful"}
+    return {
+        "success": True,
+        "message": "Registration Successful"
+    }
 
 
 # -----------------------------
@@ -80,50 +87,38 @@ def register(user: RegisterUser):
 @app.post("/login")
 def login(user: UserLogin):
 
-    db_user = users_collection.find_one({"email": user.email})
+    db_user = users_collection.find_one({
+        "email": user.email
+    })
 
     if not db_user:
-        return {"success": False, "message": "Invalid Email"}
+        return {
+            "success": False,
+            "message": "Invalid Email"
+        }
 
     password_match = bcrypt.checkpw(
         user.password.encode("utf-8"),
-        db_user["password"]
+        db_user["password"].encode("utf-8")
     )
 
     if not password_match:
-        return {"success": False, "message": "Wrong Password"}
+        return {
+            "success": False,
+            "message": "Wrong Password"
+        }
 
-    return {"success": True, "message": "Login Successful"}
+    return {
+    "success": True,
+    "message": "Login Successful",
+    "email": db_user["email"]
+}
+    
 
 
 # -----------------------------
 # STUDENT FORM API
 # -----------------------------
-
-@app.post("/add-student")
-def add_student(student: Student):
-
-    hashed_password = bcrypt.hashpw(
-        student.password.encode("utf-8"),
-        bcrypt.gensalt()
-    )
-
-    student_collection.insert_one({
-        "student_name": student.student_name,
-        "roll_no": student.roll_no,
-        "father_name": student.father_name,
-        "dob": student.dob,
-        "mobile": student.mobile,
-        "email": student.email,
-        "password": hashed_password,
-        "gender": student.gender,
-        "department": student.department,
-        "course": student.course,
-        "address": student.address
-    })
-
-    return {"success": True, "message": "Student Data Stored Successfully"}
-
 
 @app.get("/students")
 def get_students():
@@ -134,17 +129,51 @@ def get_students():
 
     for student in all_students:
         students.append({
-            "id":           str(student["_id"]),
+            "id": str(student["_id"]),
             "student_name": student.get("student_name", ""),
-            "roll_no":      student.get("roll_no", ""),
-            "father_name":  student.get("father_name", ""),
-            "dob":          student.get("dob", ""),
-            "mobile":       student.get("mobile", ""),
-            "email":        student.get("email", ""),
-            "gender":       student.get("gender", ""),
-            "department":   student.get("department", ""),
-            "course":       student.get("course", []),
-            "address":      student.get("address", "")
+            "roll_no": student.get("roll_no", ""),
+            "father_name": student.get("father_name", ""),
+            "dob": student.get("dob", ""),
+            "mobile": student.get("mobile", ""),
+            "email": student.get("email", ""),
+            "gender": student.get("gender", ""),
+            "department": student.get("department", ""),
+            "course": student.get("course", ""),
+            "subjects": student.get("subjects", []),
+            "address": student.get("address", "")
         })
 
-    return {"success": True, "students": students}
+    return {
+        "success": True,
+        "students": students
+    }
+
+
+# -----------------------------
+# GET ALL STUDENTS
+# -----------------------------
+
+@app.post("/add-student")
+def add_student(student: Student):
+
+    print("EMAIL RECEIVED:", student.email)
+
+    student_collection.insert_one({
+        "student_name": student.student_name,
+        "roll_no": student.roll_no,
+        "father_name": student.father_name,
+        "dob": student.dob,
+        "mobile": student.mobile,
+        "email": student.email,
+        "gender": student.gender,
+        "department": student.department,
+        "course": student.course,
+        "subjects": student.subjects,
+        "address": student.address
+    })
+
+    return {
+        "success": True,
+        "message": "Student Data Stored Successfully"
+    }
+print("MAIN FILE LOADED")
